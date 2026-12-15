@@ -15,8 +15,8 @@
 
 | 产物 | 说明 |
 |------|------|
-| [下载 `DSH-Launcher-0.0.1-setup.exe`](https://github.com/noctis7/deepseek-harness-launcher/releases/download/v0.0.1/DSH-Launcher-0.0.1-setup.exe) | NSIS 安装包——可选安装路径，创建开始菜单 / 桌面快捷方式 |
-| [下载 `DSH-Launcher-0.0.1.zip`](https://github.com/noctis7/deepseek-harness-launcher/releases/download/v0.0.1/DSH-Launcher-0.0.1.zip) | 解包后的应用目录压缩包（手动部署用） |
+| [下载 `DSH-Launcher-0.0.2-setup.exe`](https://github.com/noctis7/DSH-Launcher/releases/download/v0.0.2/DSH-Launcher-0.0.2-setup.exe) | NSIS 安装包——可选安装路径，创建开始菜单 / 桌面快捷方式 |
+| [下载 `DSH-Launcher-0.0.2.zip`](https://github.com/noctis7/DSH-Launcher/releases/download/v0.0.2/DSH-Launcher-0.0.2.zip) | 解包后的应用目录压缩包（手动部署用） |
 
 想快速上手就用便携 `.zip`，想要正式安装就选 `-setup.exe`。
 

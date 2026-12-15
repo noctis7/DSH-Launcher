@@ -16,8 +16,8 @@ Click a link below to download directly (also listed on the
 
 | Asset | Description |
 |-------|-------------|
-| [Download `DSH-Launcher-0.0.1-setup.exe`](https://github.com/noctis7/deepseek-harness-launcher/releases/download/v0.0.1/DSH-Launcher-0.0.1-setup.exe) | NSIS installer — choose the install path, adds Start Menu / desktop shortcuts |
-| [Download `DSH-Launcher-0.0.1.zip`](https://github.com/noctis7/deepseek-harness-launcher/releases/download/v0.0.1/DSH-Launcher-0.0.1.zip) | The unpacked app folder, zipped (for manual deployment) |
+| [Download `DSH-Launcher-0.0.2-setup.exe`](https://github.com/noctis7/DSH-Launcher/releases/download/v0.0.2/DSH-Launcher-0.0.2-setup.exe) | NSIS installer — choose the install path, adds Start Menu / desktop shortcuts |
+| [Download `DSH-Launcher-0.0.2.zip`](https://github.com/noctis7/DSH-Launcher/releases/download/v0.0.2/DSH-Launcher-0.0.2.zip) | The unpacked app folder, zipped (for manual deployment) |
 
 Pick the portable `.zip` for a quick start, or `-setup.exe` if you want a proper installation.
 
