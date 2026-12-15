@@ -39,7 +39,8 @@
 
 ## 环境要求
 
-- **Node.js** —— `^22.19.0 || >=24.0.0`（与 DeepSeek Harness 一致）。
+- **Node.js** —— `^24.22.3 || >=26.13.1`（与 DeepSeek Harness 0.3.0-rc.2 一致；源码模式会读取
+  checkout 的 `package.json#engines.node`）。
 - **pnpm** —— 推荐 `11.x`（源码模式 / 构建时使用）。
 - **DeepSeek Harness** —— 本地 checkout（源码模式）或已发布的 npm 包 `@deepseek-ai/dsh`
   （npm 模式通过 `npx` 使用）。见[官方仓库](https://github.com/deepseek-ai/deepseek-harness)。
@@ -51,7 +52,7 @@ DSH-Launcher 只是驱动 `dsh web` 命令并探测其 HTTP 端口，因此跟�
 
 | | |
 |---|---|
-| DeepSeek Harness | `0.1.0-rc.5` |
+| DeepSeek Harness | `0.3.0-rc.2` |
 | 官方仓库 | https://github.com/deepseek-ai/deepseek-harness |
 | 启动命令 | `npx @deepseek-ai/dsh web`（npm）或 `pnpm dsh web`（源码） |
 | 默认网页地址 | `http://127.0.0.1:3080` |

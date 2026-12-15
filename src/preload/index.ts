@@ -12,6 +12,7 @@ import type { LauncherConfig } from '@shared/types/config.ts'
 const api: LauncherApi = {
   getState: () => ipcRenderer.invoke('launcher:get-state'),
   getConfig: () => ipcRenderer.invoke('launcher:get-config'),
+  getVersions: () => ipcRenderer.invoke('launcher:get-versions'),
   saveConfig: patch => ipcRenderer.invoke('launcher:save-config', patch),
   resetConfig: () => ipcRenderer.invoke('launcher:reset-config'),
   start: () => ipcRenderer.invoke('launcher:start'),
@@ -20,6 +21,7 @@ const api: LauncherApi = {
   pickDirectory: () => ipcRenderer.invoke('launcher:pick-directory'),
   createShortcut: () => ipcRenderer.invoke('launcher:create-shortcut'),
   openUrl: url => ipcRenderer.invoke('launcher:open-url', url),
+  openWeb: () => ipcRenderer.invoke('launcher:open-web'),
   onState: callback => {
     const listener = (_event: IpcRendererEvent, payload: StateSummary): void => callback(payload)
     ipcRenderer.on('launcher:state', listener)

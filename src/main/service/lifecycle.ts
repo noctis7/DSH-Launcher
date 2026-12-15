@@ -21,6 +21,11 @@ import type { LockData } from './singleInstance.ts'
 
 export type { LifecycleState }
 
+/** How long to wait for DSH to print its authenticated entry URL after the port opens. */
+const ENTRY_URL_TIMEOUT_MS = 5_000
+const ANSI_ESCAPE_RE = /\u001B\[[0-9;]*[A-Za-z]/g
+const ENTRY_URL_RE = /^dsh web:\s+(https?:\/\/\S+)/
+
 export interface LifecycleOptions {
   config: LauncherConfig
   logger: Logger
@@ -32,6 +37,9 @@ export class Lifecycle {
   private lockData: LockData | undefined
   private state: LifecycleState = 'idle'
   private startPromise: Promise<boolean> | undefined
+  private stopPromise: Promise<void> | undefined
+  private stopRequested = false
+  private detectedEntryUrl: string | undefined
   private runResolve: ((code: number) => void) | undefined
   private readonly opts: LifecycleOptions
 
@@ -51,8 +59,28 @@ export class Lifecycle {
     return this.state
   }
 
+  /**
+   * DSH ≥ 0.3 prints a tokenized entry URL (e.g. `dsh web: http://…/?token=…`).
+   * Opening the bare host:port returns 401, so browser handoff must use this.
+   */
+  get entryUrl(): string | undefined {
+    return this.detectedEntryUrl
+  }
+
+  /**
+   * Swap in a freshly loaded config. A save while DSH is running previously
+   * left this instance holding the old config object, so the next stop/start
+   * silently reused the old port and command.
+   */
+  updateConfig(config: LauncherConfig): void {
+    this.opts.config = config
+  }
+
   private setState(state: LifecycleState, detail?: string): void {
     this.state = state
+    if (state === 'idle' || state === 'failed' || state === 'already-running') {
+      this.detectedEntryUrl = undefined
+    }
     this.opts.onState?.(state, detail)
   }
 
@@ -64,6 +92,12 @@ export class Lifecycle {
     if (this.state === 'starting' || this.state === 'waiting-ready' || this.state === 'running') {
       return this.startPromise ?? Promise.resolve(true)
     }
+    if (this.state === 'stopping') {
+      // A save may request a restart while the previous stop is still running.
+      return (this.stopPromise ?? Promise.resolve()).then(() => this.start())
+    }
+    this.stopRequested = false
+    this.detectedEntryUrl = undefined
     this.startPromise = this.doStart().finally(() => {
       this.startPromise = undefined
     })
@@ -72,9 +106,25 @@ export class Lifecycle {
 
   /** Stop DSH and return to `idle` (idempotent). Always stops, ignoring detach. */
   async stop(): Promise<void> {
-    if (this.state === 'stopping' || this.state === 'idle') return
+    if (this.state === 'stopping') {
+      await this.stopPromise
+      return
+    }
+    if (this.state === 'idle') return
+
+    this.stopRequested = true
     this.setState('stopping')
 
+    const task = this.doStop()
+    this.stopPromise = task
+    try {
+      await task
+    } finally {
+      if (this.stopPromise === task) this.stopPromise = undefined
+    }
+  }
+
+  private async doStop(): Promise<void> {
     const cfg = this.cfg
     const logger = this.logger
     const driver = this.driver
@@ -109,6 +159,11 @@ export class Lifecycle {
     } else {
       logger.info('DSH is not running')
     }
+
+    // A stop during 'starting'/'waiting-ready' must not leave the in-flight
+    // doStart() racing the next start (e.g. a port change saved mid-start).
+    const pendingStart = this.startPromise
+    if (pendingStart) await pendingStart.catch(() => undefined)
 
     release(this.lockData)
     this.lockData = undefined
@@ -157,6 +212,11 @@ export class Lifecycle {
 
     // 2. Port already serving — e.g. a manually started DSH or an orphan.
     if (await probeOnce(cfg.host, cfg.port)) {
+      if (this.stopRequested) {
+        release(this.lockData)
+        this.lockData = undefined
+        return false
+      }
       this.setState('already-running', cfg.url)
       logger.info(`port ${cfg.host}:${cfg.port} is already serving`)
       release(this.lockData)
@@ -167,6 +227,11 @@ export class Lifecycle {
     // 3. Optional first-time frontend build (source mode).
     if (cfg.ensureBuilt) {
       this.ensureBuilt()
+    }
+    if (this.stopRequested) {
+      release(this.lockData)
+      this.lockData = undefined
+      return false
     }
 
     // 4. Spawn DSH.
@@ -182,7 +247,10 @@ export class Lifecycle {
       shell: cfg.shell,
       stdio: cfg.stdio,
       env: { ...process.env, ...cfg.env },
-      onLog: (line, stream) => logger.child(stream)(line),
+      onLog: (line, stream) => {
+        this.observeStartupLine(line)
+        logger.child(stream)(line)
+      },
       onExit: (code, signal) => {
         childExit.code = code
         childExit.signal = signal
@@ -234,11 +302,42 @@ export class Lifecycle {
       })
     } catch (err) {
       if (childExit.happened) {
-        logger.error(`DSH exited before becoming ready (code=${childExit.code}, signal=${childExit.signal})`)
+        if (!this.stopRequested) {
+          logger.error(`DSH exited before becoming ready (code=${childExit.code}, signal=${childExit.signal})`)
+        }
       } else {
-        logger.error(`readiness failed: ${(err as Error).message}`)
-        await killTree(driver.pid)
+        if (!this.stopRequested) {
+          logger.error(`readiness failed: ${(err as Error).message}`)
+          await killTree(driver.pid)
+        }
       }
+      release(this.lockData)
+      this.lockData = undefined
+      this.driver = undefined
+      if (!this.stopRequested) this.setState('failed')
+      return false
+    }
+
+    if (this.stopRequested) {
+      // stop() already killed the child tree; only clean our bookkeeping here.
+      release(this.lockData)
+      this.lockData = undefined
+      this.driver = undefined
+      return false
+    }
+
+    // DSH >= 0.3 opens the HTTP port slightly before it prints the tokenized
+    // `dsh web:` URL. Wait for that line so the browser handoff authenticates
+    // instead of landing on a 401 response.
+    const entryUrl = await this.waitForEntryUrl(ENTRY_URL_TIMEOUT_MS, abort.signal)
+    if (this.stopRequested) {
+      release(this.lockData)
+      this.lockData = undefined
+      this.driver = undefined
+      return false
+    }
+    if (childExit.happened) {
+      logger.error(`DSH exited before publishing its web entry URL (code=${childExit.code}, signal=${childExit.signal})`)
       release(this.lockData)
       this.lockData = undefined
       this.driver = undefined
@@ -251,7 +350,16 @@ export class Lifecycle {
 
     // 6. Open the browser, then enter running.
     if (cfg.autoOpen) {
-      await this.openBrowserSafe(cfg.url)
+      if (entryUrl === undefined) {
+        logger.warn('no authenticated entry URL found in DSH output; falling back to the base URL')
+      }
+      await this.openBrowserSafe(entryUrl ?? cfg.url)
+    }
+    if (this.stopRequested) {
+      release(this.lockData)
+      this.lockData = undefined
+      this.driver = undefined
+      return false
     }
 
     this.setState('running', cfg.url)
@@ -266,12 +374,54 @@ export class Lifecycle {
     return true
   }
 
+  /** Capture the first `dsh web: <url>` line printed by the child. */
+  private observeStartupLine(line: string): void {
+    if (this.detectedEntryUrl !== undefined) return
+    const cleaned = line.replace(ANSI_ESCAPE_RE, '').trim()
+    const match = ENTRY_URL_RE.exec(cleaned)
+    if (match?.[1] === undefined) return
+    try {
+      const url = new URL(match[1])
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        this.detectedEntryUrl = url.href
+      }
+    } catch {
+      // Ignore malformed announcements and keep waiting for another line.
+    }
+  }
+
+  private async waitForEntryUrl(timeoutMs: number, signal: AbortSignal): Promise<string | undefined> {
+    const deadline = Date.now() + timeoutMs
+    while (
+      this.detectedEntryUrl === undefined &&
+      Date.now() < deadline &&
+      !signal.aborted &&
+      !this.stopRequested
+    ) {
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+    return this.detectedEntryUrl
+  }
+
   private async openBrowserSafe(url: string): Promise<void> {
     try {
       await openBrowser(url)
-      this.logger.ok(`opened browser: ${url}`)
+      this.logger.ok(`opened browser: ${this.redactUrl(url)}`)
     } catch (err) {
-      this.logger.warn(`could not open browser (${(err as Error).message}); open ${url} manually`)
+      this.logger.warn(
+        `could not open browser (${(err as Error).message}); open the dsh web URL printed in the log manually`,
+      )
+    }
+  }
+
+  /** Keep the launch token out of the launcher's own log line. */
+  private redactUrl(url: string): string {
+    try {
+      const parsed = new URL(url)
+      parsed.searchParams.delete('token')
+      return parsed.href
+    } catch {
+      return url
     }
   }
 

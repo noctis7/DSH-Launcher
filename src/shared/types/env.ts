@@ -17,6 +17,7 @@ export interface SourceDirCheck {
   ok: boolean
   hasPackageJson: boolean
   hasCliEntry: boolean
+  hasWebDist: boolean
   detail: string
 }
 

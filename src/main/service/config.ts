@@ -78,6 +78,10 @@ function stripFlag(command: string[], flag: string): string[] {
   return out
 }
 
+function stripSwitch(command: string[], name: string): string[] {
+  return command.filter(arg => arg !== name)
+}
+
 function assertValid(cfg: LauncherConfig): void {
   if (cfg.launchMode !== 'source' && cfg.launchMode !== 'npm' && cfg.launchMode !== 'custom') {
     throw new Error(`launcher: launchMode must be "source" | "npm" | "custom", got ${JSON.stringify(cfg.launchMode)}`)
@@ -190,13 +194,23 @@ export function loadConfig(configDir: string = defaultConfigDir()): LauncherConf
   // canonical absolute directory.
   if (cfg.launchMode === 'source') cfg.dshPath = cfg.cwd
 
-  if (cfg.url === '' || cfg.url == null) {
-    cfg.url = `http://${cfg.host}:${cfg.port}`
-  }
+  // `url` is derived data. Recompute it on every load instead of trusting a
+  // persisted value: older versions wrote the derived URL into config.json, so
+  // after a port change the saved URL stayed stale and the launcher opened the
+  // wrong page (while DSH listened on the new port).
+  cfg.url = `http://${cfg.host}:${cfg.port}`
 
   // The readiness probe and the server must agree on host/port, so strip any
   // user-supplied --host/--port and append our own authoritative values.
-  cfg.command = [...stripFlag(stripFlag(cfg.command, '--port'), '--host'), '--host', cfg.host, '--port', String(cfg.port)]
+  // `--no-open` is always appended: DSH ≥ v0.3.0-rc opens the default browser
+  // itself, which would duplicate the launcher's own autoOpen handoff (and
+  // opens the wrong URL when the port differs from DSH's default).
+  cfg.command = [
+    ...stripSwitch(stripFlag(stripFlag(cfg.command, '--port'), '--host'), '--no-open'),
+    '--host', cfg.host,
+    '--port', String(cfg.port),
+    '--no-open',
+  ]
 
   return cfg
 }

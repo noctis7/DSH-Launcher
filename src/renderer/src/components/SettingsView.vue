@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { LauncherConfig } from '@shared/types/config.ts'
-import type { ShortcutResult } from '@shared/types/ipc/index.ts'
+import type { ShortcutResult, VersionInfo } from '@shared/types/ipc/index.ts'
 import type { Locale } from '@shared/types/i18n.ts'
 import { useI18n, setLocale, SUPPORTED_LOCALES } from '@renderer/i18n/index.ts'
 
@@ -23,6 +23,7 @@ const message = ref('')
 const error = ref('')
 const shortcut = ref<ShortcutResult | null>(null)
 const dirCheck = ref<{ ok: boolean; detail: string } | null>(null)
+const versions = ref<VersionInfo | null>(null)
 
 // Switch the whole UI immediately when the user picks a language.
 watch(language, v => setLocale(v), { immediate: true })
@@ -37,6 +38,20 @@ watch(() => props.config, cfg => {
   closeBehavior.value = cfg.closeBehavior ?? 'tray'
   onClose.value = cfg.onClose
 })
+
+const loadVersions = async (): Promise<void> => {
+  try {
+    versions.value = await window.api.getVersions()
+  } catch {
+    versions.value = null
+  }
+}
+
+onMounted(() => { void loadVersions() })
+watch(
+  () => [props.config.launchMode, props.config.dshPath, props.config.cwd],
+  () => { void loadVersions() },
+)
 
 const portValid = computed(() => Number.isInteger(port.value) && port.value >= 1 && port.value <= 65_535)
 
@@ -96,6 +111,18 @@ const reset = async (): Promise<void> => {
 <template>
   <div class="view settings">
     <h1>{{ t('settings.title') }}</h1>
+
+    <section class="card">
+      <h2>{{ t('settings.versionInfo') }}</h2>
+      <div class="field">
+        <span>{{ t('settings.dshVersion') }}</span>
+        <code>{{ versions ? (versions.dsh ?? t('settings.versionUnknown')) : '…' }}</code>
+      </div>
+      <div class="field">
+        <span>{{ t('settings.launcherVersion') }}</span>
+        <code>{{ versions?.launcher ?? '…' }}</code>
+      </div>
+    </section>
 
     <section class="card">
       <h2>{{ t('wizard.language') }}</h2>

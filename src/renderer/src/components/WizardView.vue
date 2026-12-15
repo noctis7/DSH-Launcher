@@ -43,6 +43,7 @@ const canSubmit = computed(() => {
 
 const sourceDirOk = computed(() => envReport.value?.sourceDir?.ok ?? false)
 const npxOk = computed(() => envReport.value?.npx.ok ?? false)
+const nodeOk = computed(() => envReport.value?.node.ok ?? false)
 
 const pickDirectory = async (): Promise<void> => {
   const picked = await window.api.pickDirectory()
@@ -64,6 +65,13 @@ const submit = async (): Promise<void> => {
 
   // Validate prerequisites before persisting so the user gets an early signal
   // instead of a failed start later.
+  if (!nodeOk.value) {
+    await runDetect()
+    if (!nodeOk.value) {
+      error.value = envReport.value?.node.hint ?? t('wizard.nodeInvalid')
+      return
+    }
+  }
   if (launchMode.value === 'source' && !sourceDirOk.value) {
     await runDetect()
     if (!sourceDirOk.value) {

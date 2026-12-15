@@ -43,7 +43,7 @@ const stop = async (): Promise<void> => {
 }
 
 const openUrl = (): void => {
-  if (props.state.url) void window.api.openUrl(props.state.url)
+  void window.api.openWeb()
 }
 </script>
 

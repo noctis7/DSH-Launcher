@@ -26,9 +26,17 @@ export interface ShortcutResult {
   detail: string
 }
 
+export interface VersionInfo {
+  /** Launcher (Electron app) version. */
+  launcher: string
+  /** Configured DSH version, or null when it cannot be determined locally. */
+  dsh: string | null
+}
+
 export interface LauncherApi {
   getState: () => Promise<StateSummary>
   getConfig: () => Promise<LauncherConfig>
+  getVersions: () => Promise<VersionInfo>
   saveConfig: (patch: Partial<LauncherConfig>) => Promise<LauncherConfig>
   resetConfig: () => Promise<LauncherConfig>
   start: () => Promise<void>
@@ -37,6 +45,7 @@ export interface LauncherApi {
   pickDirectory: () => Promise<string | null>
   createShortcut: () => Promise<ShortcutResult>
   openUrl: (url: string) => Promise<void>
+  openWeb: () => Promise<void>
   onState: (callback: (state: StateSummary) => void) => () => void
   onLog: (callback: (entry: LogEntry) => void) => () => void
   onConfig: (callback: (config: LauncherConfig) => void) => () => void

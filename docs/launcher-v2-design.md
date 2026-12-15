@@ -184,8 +184,8 @@ NOT_CONFIGURED ──configure──▶ IDLE ──start──▶ STARTING ─�
 在首启向导内折叠展示，内容随环境检测动态提示：
 
 - **方式 A（npm 发布包）**：`npm i -g @deepseek-ai/dsh`（或 `npx @deepseek-ai/dsh web`），launchMode=npm。
-- **方式 B（源码）**：`git clone … && pnpm install && pnpm run build:web`，launchMode=source，选该 checkout 目录。
-- **前置检测**：Node ≥ 22.19、pnpm 11、`dsh`/`npx` 命令是否可用；缺失时给出对应安装链接与指引。
+- **方式 B（源码）**：`git clone … && pnpm install && pnpm run build`，launchMode=source，选该 checkout 目录。
+- **前置检测**：Node 满足 DSH `engines.node`（当前 `^24.22.3 || >=26.13.1`）、pnpm 11、`dsh`/`npx` 命令是否可用；缺失时给出对应安装链接与指引。
 
 ### 4.6 SystemTray（系统托盘）
 

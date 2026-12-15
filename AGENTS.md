@@ -160,7 +160,17 @@ src/renderer/            Vue 3 前端（index.html + src/App.vue + main.ts）
   - 其他 `~/.config/dsh-launcher/config.json`
 - 环境变量 `DSH_LAUNCHER_CONFIG` 可指定一个**确切文件路径**覆盖（冒烟测试用 `./smoke.config.json`）。
 - schema 见 `src/main/service/config.ts` 的 `LauncherConfig`（含 `command/cwd/port/host/url/autoOpen/autoStartOnLaunch/closeBehavior/onClose/…`）。
-- `loadConfig` 会**强制追加** `--host`/`--port`（先剥离命令里已有的同名参数），保证探测与 DSH 实际监听一致。
+- `loadConfig` 会**强制追加** `--host`/`--port`/`--no-open`（先剥离命令里已有的同名参数），保证探测与 DSH
+  实际监听一致，并关闭 DSH 自带的浏览器打开（由启动器按 `autoOpen` 统一打开）。`url` 每次加载都按
+  `host`/`port` 重新派生，不信任配置文件里的旧值。
+- 运行中保存会影响子进程的配置（`port`/`host`/`command`/`cwd`/`env` 等）时，`saveConfig` 会先停掉旧 DSH
+  再按新配置启动，保证同一时刻只有启动器托管的一个 DSH 进程；只改语言、自动启动等非进程配置不会重启。
+  手动启动的 DSH 不在启动器管理范围内。
+- **DSH ≥ 0.3 的认证入口 URL**：`dsh web` 启动后打印 `dsh web: http://…/?token=…`，端口开放早于该行，
+  且裸 `http://host:port/` 返回 401。`Lifecycle` 从子进程 stdout 捕获该行，`openBrowser` 和
+  `launcher:open-web`（主页「打开网页」）必须用带 token 的 URL；不要恢复成直接打开 `config.url`。
+  Node 版本检查在源码模式下读取 `dshPath/package.json#engines.node`，无 checkout 时回退
+  `^24.22.3 || >=26.13.1`（DSH 0.3.0-rc.2）。
 - 空 `cwd` = 「未配置」，`isConfigured()` 据此判断是否要显示首启向导。
 
 ## 7. 平台行为与已知坑

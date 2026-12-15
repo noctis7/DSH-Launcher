@@ -40,7 +40,8 @@ Pick the portable `.zip` for a quick start, or `-setup.exe` if you want a proper
 
 ## Requirements
 
-- **Node.js** — `^22.19.0 || >=24.0.0` (the same requirement as DeepSeek Harness).
+- **Node.js** — `^24.22.3 || >=26.13.1` (the same requirement as DeepSeek Harness 0.3.0-rc.2;
+  source mode reads the checkout's `package.json#engines.node`).
 - **pnpm** — `11.x` recommended (used for source mode / building).
 - **DeepSeek Harness** — either a local checkout (source mode) or the published npm package
   (`@deepseek-ai/dsh`, used via `npx` in npm mode). See the
@@ -53,7 +54,7 @@ current DeepSeek Harness release. It is developed and tested against:
 
 | | |
 |---|---|
-| DeepSeek Harness | `0.1.0-rc.5` |
+| DeepSeek Harness | `0.3.0-rc.2` |
 | Official repository | https://github.com/deepseek-ai/deepseek-harness |
 | Start command | `npx @deepseek-ai/dsh web` (npm) or `pnpm dsh web` (source) |
 | Default web URL | `http://127.0.0.1:3080` |

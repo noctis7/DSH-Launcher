@@ -31,11 +31,12 @@
 | 启动命令：`npx @deepseek-ai/dsh web`（npm）或 `pnpm dsh web`（源码） | `package.json#scripts.dsh`、`README.md` |
 | Web 默认地址：`http://127.0.0.1:3080` | `README.md`、`packages/bundle/web-app/cordis.patch.yml` |
 | 端口可被启动参数 / 配置覆盖：`ctx.webStartup.port ?? 3080` | `packages/bundle/web-app/cordis.patch.yml` |
-| 运行时：Node `^22.19.0 || >=24`，pnpm `11.21.0` | `package.json#engines/packageManager` |
+| 运行时：Node `^24.22.3 || >=26.13.1`，pnpm `11.28.5` | `package.json#engines/packageManager` |
 | CLI 已处理 SIGINT 优雅退出（退出码 130，超时 5s） | `apps/cli/src/process-shutdown.ts` |
 
-**结论**：启动器只需要 `spawn` 出 `dsh web` 并托管它的退出，就绪探测打端口即可，
-无需侵入 DSH 内部实现。
+**结论**：启动器 `spawn` 出 `dsh web` 并托管它的退出，用端口探测就绪；DSH ≥ 0.3 的
+`dsh web:` 入口 URL 带进程 token，裸 `host:port` 会返回 401，所以浏览器交接必须读取启动日志里的
+`dsh web: http://…/?token=…`，并在端口开放后等待该行打印出来。
 
 ---
 
@@ -235,8 +236,8 @@ harness-launcher/
 
 | 场景 | 处理 |
 |------|------|
-| 端口已被占用（已有 DSH 在跑） | 探测端口已就绪 → 视为「已在运行」，仅打开浏览器后退出 |
-| Node / pnpm 缺失 | 明确报错 + 给出安装指引（Node ≥ 22.19，pnpm 用 corepack） |
+| 端口已被占用（已有 DSH 在跑） | 探测端口已就绪 → 视为「已在运行」，不重复 spawn；外部实例没有启动日志，无法取得 token 入口 URL |
+| Node / pnpm 缺失 | 明确报错 + 给出安装指引（Node 需满足 DSH `engines.node`，pnpm 用 corepack） |
 | 源码模式首次未构建 | `ensureBuilt=true` 时先 `pnpm install && pnpm run build` |
 | DSH 就绪前崩溃 | 停止探测，回放捕获的日志，非零码退出 |
 | 优雅关闭超时 | 升级为 `taskkill /T /F` 强杀 |

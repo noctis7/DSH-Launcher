@@ -9,7 +9,7 @@ export interface LauncherConfig {
   launchMode: 'source' | 'npm' | 'custom'
   /** DSH checkout directory (source mode only). Empty = "not yet configured". */
   dshPath: string
-  /** Command that starts DSH. The launcher appends `--host`/`--port` on top. */
+  /** Command that starts DSH. The launcher appends `--host`/`--port`/`--no-open` on top. */
   command: string[]
   /** Working directory for the command. Empty = "not yet configured". */
   cwd: string
@@ -21,7 +21,7 @@ export interface LauncherConfig {
   host: string
   /** Listen port passed to `dsh web --port` and probed for readiness. */
   port: number
-  /** URL to open once ready. Empty = derived from host/port. */
+  /** URL to open once ready. Always derived from host/port on load. */
   url: string
   /** Open the default browser once DSH is ready. */
   autoOpen: boolean

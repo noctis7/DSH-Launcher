@@ -1,6 +1,6 @@
 {
   "name": "dsh-launcher",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "type": "module",
   "description": "DSH-Launcher — a desktop GUI launcher for DeepSeek Harness (starts dsh web, opens the browser, manages the child lifecycle, tray + first-run wizard).",
